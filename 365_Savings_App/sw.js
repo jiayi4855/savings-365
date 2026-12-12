@@ -1,4 +1,4 @@
-const CACHE_NAME = 'savings365-v10';
+const CACHE_NAME = 'savings365-v11';
 const ASSETS = [
   './',
   './index.html',

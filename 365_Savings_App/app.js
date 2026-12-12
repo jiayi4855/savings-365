@@ -61,31 +61,7 @@ function loadFromStorage() {
   try {
     const parsedDeposits = JSON.parse(localStorage.getItem('deposits') || '[]');
     state.deposits = Array.isArray(parsedDeposits) ? parsedDeposits : [];
-    
-    // 自動匯入舊截圖紀錄 (一次性)
-    if (!localStorage.getItem('legacy_imported_v2')) {
-      const legacyDouble = [2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38,40,42,44,46,48,50,52,54,56,58,60,62,64,66,68,70,72,74,76,78,80,82,84,86,88,90,92,94,96,98,100,102,104,106,108,110,112,114,116,118,120,122,124,126,128,130,132,134,136,138,140,142,144,146,148,150,152,154,156,158,160,162, 184, 200, 218, 222, 250, 258, 270, 300, 302, 304, 306, 310, 314, 320, 330, 360];
-      const legacyNormal = [237, 303, 305, 320, 355, 361, 362, 363, 364, 365];
-      const now = Date.now();
-      const todayDate = getLocalDateString();
-      let imported = false;
-      
-      legacyDouble.forEach(amt => {
-        if (!state.deposits.find(d => d.amount === amt && d.pool === 'double')) {
-          state.deposits.push({ amount: amt, pool: 'double', date: todayDate, timestamp: now });
-          imported = true;
-        }
-      });
-      legacyNormal.forEach(amt => {
-        if (!state.deposits.find(d => d.amount === amt && d.pool === 'normal')) {
-          state.deposits.push({ amount: amt, pool: 'normal', date: todayDate, timestamp: now });
-          imported = true;
-        }
-      });
-      
-      if (imported) localStorage.setItem('deposits', JSON.stringify(state.deposits));
-      localStorage.setItem('legacy_imported_v2', 'true');
-    }
+    // 已移除「舊截圖紀錄自動匯入」：它會在清除瀏覽器資料後把 107 筆舊紀錄重新塞回來
 
     state.startDate = localStorage.getItem('startDate') || '';
     state.sheetUrl = localStorage.getItem('sheetUrl') || '';
@@ -437,13 +413,38 @@ function importData(event) {
   reader.readAsText(file);
 }
 
-function confirmReset() {
+async function confirmReset() {
   if (!confirm('確定要重置所有資料嗎？此操作無法復原！')) return;
   if (!confirm('再次確認：所有存款紀錄與已解鎖成就將被刪除！')) return;
+
+  // 若有連接試算表，詢問是否一併清空；否則下次按「同步」，試算表裡的舊紀錄會被拉回來
+  let clearSheet = false;
+  if (state.scriptUrl) {
+    clearSheet = confirm('是否同時清空 Google 試算表裡的紀錄？\n\n按「取消」的話，之後按右上角「同步」，試算表裡的舊紀錄會再被拉回 App。');
+  }
+
+  const oldDeposits = [...state.deposits];
   state.deposits = [];
   state.earnedBadges = [];
   saveToStorage();
   renderAll();
+
+  if (clearSheet) {
+    showToast('正在清空試算表...', 'success');
+    try {
+      const res = await fetch(state.scriptUrl + '?action=getAll');
+      const data = await res.json();
+      const records = (data.status === 'success' && Array.isArray(data.records)) ? data.records : oldDeposits;
+      for (const r of records) {
+        await syncDelete({ amount: r.amount, pool: r.pool });
+      }
+      showToast('資料已重置（試算表也已清空）', 'error');
+      return;
+    } catch (err) {
+      showToast('App 已重置，但試算表清空失敗：' + err.message, 'error');
+      return;
+    }
+  }
   showToast('資料已重置', 'error');
 }
 
