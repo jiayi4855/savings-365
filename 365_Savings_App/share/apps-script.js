@@ -111,9 +111,9 @@ function addDeposit(data) {
   const poolLabel = data.pool === 'double' ? '雙倍' : '正常';
   const date = data.date || new Date().toISOString().split('T')[0];
   
-  // 檢查是否已存在相同金額和區間的紀錄
+  // 檢查是否已存在相同金額和區間的紀錄（定期定額模式允許重複金額）
   const lastRow = sheet.getLastRow();
-  if (lastRow > 1) {
+  if (!data.allowDuplicate && lastRow > 1) {
     const existing = sheet.getRange(2, 1, lastRow - 1, 3).getValues();
     for (let i = 0; i < existing.length; i++) {
       if (Number(existing[i][1]) === Number(data.amount) && existing[i][2] === poolLabel) {

@@ -1,8 +1,9 @@
-const CACHE_NAME = 'savings365-share-v10';
+const CACHE_NAME = 'savings365-share-v11';
 const ASSETS = [
   './',
   './index.html',
   './guide.html',
+  './manifest.json',
   './style.css',
   './app.js',
   './icon-512.png',
@@ -31,8 +32,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
 
-  // Don't cache Google Apps Script API calls
-  if (url.hostname.includes('script.google.com') || url.hostname.includes('googleapis.com')) {
+  // 不快取 Google Apps Script API 請求（含重新導向網域）
+  if (url.hostname.includes('script.google.com') || url.hostname.includes('script.googleusercontent.com')) {
     e.respondWith(fetch(e.request).catch(() => new Response('{"status":"error","message":"離線中"}', {
       headers: { 'Content-Type': 'application/json' }
     })));

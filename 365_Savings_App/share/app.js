@@ -57,34 +57,69 @@ const BADGES = [
 // ===== Init =====
 document.addEventListener('DOMContentLoaded', () => {
   loadFromStorage();
+  updateThemeButton();
+  bindModalEvents();
   renderAll();
 });
+
+// 綁定彈窗背景點擊關閉與 Enter 送出
+function bindModalEvents() {
+  const confirmModal = document.getElementById('confirmModal');
+  if (confirmModal) {
+    confirmModal.addEventListener('click', (e) => {
+      if (e.target === confirmModal) closeModal();
+    });
+  }
+  const inputModal = document.getElementById('inputModal');
+  if (inputModal) {
+    inputModal.addEventListener('click', (e) => {
+      if (e.target === inputModal) closeInputModal();
+    });
+  }
+  const inputField = document.getElementById('inputModalField');
+  if (inputField) {
+    inputField.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        confirmInputModal();
+      }
+    });
+  }
+}
+
+// 同步設定頁面的表單欄位顯示
+function syncSettingsUI() {
+  const dateInput = document.getElementById('startDateInput');
+  const modeInput = document.getElementById('modeSelect');
+  const customAmountInput = document.getElementById('customAmountInput');
+
+  if (dateInput) dateInput.value = state.startDate;
+  if (modeInput) modeInput.value = state.mode;
+  if (customAmountInput) customAmountInput.value = state.customAmount;
+
+  toggleCustomAmountInput();
+  updateUrlDisplays();
+}
 
 // ===== Storage =====
 function loadFromStorage() {
   try {
-    state.deposits = JSON.parse(localStorage.getItem('share_deposits') || '[]');
+    const parsedDeposits = JSON.parse(localStorage.getItem('share_deposits') || '[]');
+    state.deposits = Array.isArray(parsedDeposits) ? parsedDeposits : [];
     state.startDate = localStorage.getItem('share_startDate') || '';
     state.sheetUrl = localStorage.getItem('share_sheetUrl') || '';
-    state.earnedBadges = JSON.parse(localStorage.getItem('share_earnedBadges') || '[]');
-    state.mode = localStorage.getItem('share_mode') || 'classic';
-    state.customAmount = parseInt(localStorage.getItem('share_customAmount')) || 100;
+    const parsedBadges = JSON.parse(localStorage.getItem('share_earnedBadges') || '[]');
+    state.earnedBadges = Array.isArray(parsedBadges) ? parsedBadges : [];
+    const savedMode = localStorage.getItem('share_mode') || 'classic';
+    state.mode = MODES[savedMode] ? savedMode : 'classic';
+    const savedCustom = parseInt(localStorage.getItem('share_customAmount'), 10);
+    state.customAmount = savedCustom > 0 ? savedCustom : 100;
     state.scriptUrl = localStorage.getItem('share_scriptUrl') || '';
   } catch (e) {
     state.deposits = [];
     state.earnedBadges = [];
   }
-  // Populate settings inputs
-  const dateInput = document.getElementById('startDateInput');
-  const modeInput = document.getElementById('modeSelect');
-  const customAmountInput = document.getElementById('customAmountInput');
-  
-  if (dateInput) dateInput.value = state.startDate;
-  if (modeInput) modeInput.value = state.mode;
-  if (customAmountInput) customAmountInput.value = state.customAmount;
-  
-  toggleCustomAmountInput();
-  updateUrlDisplays();
+  syncSettingsUI();
 }
 
 function saveToStorage() {
@@ -99,21 +134,32 @@ function saveToStorage() {
 
 // ===== Helpers =====
 
-function getCurrentDay() {
-  if (!state.startDate) return 0;
+// 取得本機時區日期字串 (YYYY-MM-DD)，避免凌晨使用 UTC 導致日期少一天
+function getLocalDateString(dateObj = new Date()) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+// 計算今天與開始日期的差距天數（未開始時為負數，開始當天為 0）
+function getDaysFromStart() {
+  if (!state.startDate) return null;
   const start = new Date(state.startDate + 'T00:00:00');
+  if (isNaN(start.getTime())) return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const diff = Math.floor((today - start) / 86400000);
-  return Math.max(0, diff + 1);
+  return Math.floor((today - start) / 86400000);
+}
+
+function getCurrentDay() {
+  const diff = getDaysFromStart();
+  if (diff === null || diff < 0) return 0;
+  return diff + 1;
 }
 
 function getUsedAmounts(pool) {
   return new Set(state.deposits.filter(d => d.pool === pool).map(d => d.amount));
-}
-
-function getPoolAmounts(pool) {
-  return pool === 'double' ? DOUBLE_POOL : NORMAL_POOL;
 }
 
 function getPoolTotal(pool) {
@@ -171,15 +217,44 @@ function renderHome() {
   const todayBadge = document.getElementById('todayBadge');
   const todayDesc = document.getElementById('todayDesc');
   const todayBehind = document.getElementById('todayBehind');
+  const daysDiff = getDaysFromStart();
 
-  if (currentDay > 0) {
+  if (daysDiff === null) {
+    todayDayNum.textContent = '-';
+    todayBadge.className = 'day-badge normal';
+    todayDesc.textContent = '請在設定中設定開始日期';
+    todayBehind.style.display = 'none';
+  } else if (daysDiff < 0) {
+    todayDayNum.textContent = '0';
+    todayBadge.className = 'day-badge normal';
+    todayDesc.textContent = `距離挑戰開始還有 ${Math.abs(daysDiff)} 天`;
+    todayBehind.style.display = 'none';
+  } else {
+    const cappedDay = Math.min(currentDay, 365);
     todayDayNum.textContent = currentDay;
-    const isDouble = currentDay <= 180;
-    todayBadge.className = 'day-badge ' + (isDouble ? 'double' : 'normal');
-    todayDesc.textContent = `第 ${currentDay} 天（${isDouble ? '雙倍期' : '正常期'}）`;
 
-    const behind = currentDay - completed;
-    if (behind > 0) {
+    // 依不同挑戰模式顯示對應的天數說明與徽章顏色
+    if (state.mode === 'half_double') {
+      const isDouble = currentDay <= 180;
+      todayBadge.className = 'day-badge ' + (isDouble ? 'double' : 'normal');
+      todayDesc.textContent = `第 ${currentDay} 天（${isDouble ? '雙倍期' : '正常期'}）`;
+    } else if (state.mode === 'double_365') {
+      todayBadge.className = 'day-badge double';
+      todayDesc.textContent = `第 ${currentDay} 天（雙倍 365）`;
+    } else if (state.mode === 'custom_fixed') {
+      todayBadge.className = 'day-badge normal';
+      todayDesc.textContent = `第 ${currentDay} 天（每日 $${formatNumber(state.customAmount)}）`;
+    } else {
+      todayBadge.className = 'day-badge normal';
+      todayDesc.textContent = `第 ${currentDay} 天（正常 365）`;
+    }
+
+    const behind = cappedDay - completed;
+    if (completed >= 365) {
+      todayBehind.style.display = 'block';
+      todayBehind.className = 'ahead';
+      todayBehind.textContent = '🏆 恭喜完成 365 天挑戰！';
+    } else if (behind > 0) {
       todayBehind.style.display = 'block';
       todayBehind.className = 'behind';
       todayBehind.textContent = `⚠️ 落後 ${behind} 天`;
@@ -192,10 +267,6 @@ function renderHome() {
       todayBehind.className = 'ahead';
       todayBehind.textContent = '✅ 進度完美！';
     }
-  } else {
-    todayDayNum.textContent = '-';
-    todayDesc.textContent = '請在設定中設定開始日期';
-    todayBehind.style.display = 'none';
   }
 
   checkBadges();
@@ -280,7 +351,7 @@ function confirmDeposit() {
   const deposit = {
     amount,
     pool,
-    date: new Date().toISOString().split('T')[0],
+    date: getLocalDateString(),
     timestamp: Date.now()
   };
 
@@ -337,7 +408,12 @@ function saveSettings() {
   const newMode = document.getElementById('modeSelect').value;
   let newCustomAmount = state.customAmount;
   if (newMode === 'custom_fixed') {
-    newCustomAmount = parseInt(document.getElementById('customAmountInput').value) || 100;
+    const parsedAmount = parseInt(document.getElementById('customAmountInput').value, 10);
+    if (!parsedAmount || parsedAmount < 1) {
+      showToast('⚠️ 每日固定存入金額必須大於 0', 'error');
+      return;
+    }
+    newCustomAmount = parsedAmount;
   }
 
   if (newMode !== state.mode || (newMode === 'custom_fixed' && newCustomAmount !== state.customAmount)) {
@@ -369,17 +445,28 @@ function openSheet() {
 
 let currentInputCallback = null;
 
+function isValidHttpUrl(str) {
+  return /^https?:\/\/.+/i.test(str);
+}
+
 function promptSheetUrl() {
   document.getElementById('inputModalTitle').textContent = '設定試算表連結';
   document.getElementById('inputModalDesc').innerHTML = '請輸入你的 Google 試算表連結：<br>(可選，方便從此 App 快速開啟)';
   document.getElementById('inputModalField').value = state.sheetUrl;
   currentInputCallback = (val) => {
-    state.sheetUrl = val.trim();
+    const trimmed = val.trim();
+    if (trimmed && !isValidHttpUrl(trimmed)) {
+      showToast('⚠️ 請輸入以 https:// 開頭的有效網址', 'error');
+      return false;
+    }
+    state.sheetUrl = trimmed;
     saveToStorage();
     updateUrlDisplays();
     showToast('✅ 試算表連結已更新');
+    return true;
   };
   document.getElementById('inputModal').classList.add('show');
+  setTimeout(() => document.getElementById('inputModalField').focus(), 100);
 }
 
 function promptBackendUrl() {
@@ -387,12 +474,19 @@ function promptBackendUrl() {
   document.getElementById('inputModalDesc').innerHTML = '請輸入 Google Apps Script 部署網址：<br>(留白代表僅存於手機內)';
   document.getElementById('inputModalField').value = state.scriptUrl;
   currentInputCallback = (val) => {
-    state.scriptUrl = val.trim();
+    const trimmed = val.trim();
+    if (trimmed && !isValidHttpUrl(trimmed)) {
+      showToast('⚠️ 請輸入以 https:// 開頭的有效網址', 'error');
+      return false;
+    }
+    state.scriptUrl = trimmed;
     saveToStorage();
     updateUrlDisplays();
     showToast('✅ 同步後端已更新');
+    return true;
   };
   document.getElementById('inputModal').classList.add('show');
+  setTimeout(() => document.getElementById('inputModalField').focus(), 100);
 }
 
 function closeInputModal() {
@@ -402,7 +496,10 @@ function closeInputModal() {
 
 function confirmInputModal() {
   const val = document.getElementById('inputModalField').value;
-  if (currentInputCallback) currentInputCallback(val);
+  if (currentInputCallback) {
+    const ok = currentInputCallback(val);
+    if (ok === false) return;
+  }
   closeInputModal();
 }
 
@@ -423,6 +520,7 @@ function updateUrlDisplays() {
 function exportData() {
   const data = {
     deposits: state.deposits,
+    earnedBadges: state.earnedBadges,
     startDate: state.startDate,
     mode: state.mode,
     customAmount: state.customAmount
@@ -431,7 +529,7 @@ function exportData() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `365_savings_backup_${new Date().toISOString().split('T')[0]}.json`;
+  a.download = `365_savings_backup_${getLocalDateString()}.json`;
   a.click();
   URL.revokeObjectURL(url);
   showToast('✅ 備份檔已下載');
@@ -444,12 +542,18 @@ function importData(event) {
   reader.onload = (e) => {
     try {
       const data = JSON.parse(e.target.result);
-      if (data.deposits) state.deposits = data.deposits;
-      if (data.startDate) state.startDate = data.startDate;
-      if (data.mode) state.mode = data.mode;
-      if (data.customAmount) state.customAmount = data.customAmount;
-      
+      if (!data || typeof data !== 'object' || !Array.isArray(data.deposits)) {
+        throw new Error('缺少有效的存款紀錄');
+      }
+      state.deposits = data.deposits;
+      state.startDate = typeof data.startDate === 'string' ? data.startDate : '';
+      state.mode = MODES[data.mode] ? data.mode : 'classic';
+      const importedCustom = parseInt(data.customAmount, 10);
+      state.customAmount = importedCustom > 0 ? importedCustom : 100;
+      state.earnedBadges = Array.isArray(data.earnedBadges) ? data.earnedBadges : [];
+
       saveToStorage();
+      syncSettingsUI();
       renderAll();
       showToast('✅ 資料已成功還原');
     } catch (err) {
@@ -462,8 +566,9 @@ function importData(event) {
 
 function confirmReset() {
   if (!confirm('確定要重置所有資料嗎？此操作無法復原！')) return;
-  if (!confirm('再次確認：所有存款紀錄將被刪除！')) return;
+  if (!confirm('再次確認：所有存款紀錄與已解鎖成就將被刪除！')) return;
   state.deposits = [];
+  state.earnedBadges = [];
   saveToStorage();
   renderAll();
   showToast('資料已重置', 'error');
@@ -498,25 +603,50 @@ async function syncWithSheets() {
     const data = await res.json();
 
     if (data.status === 'success' && Array.isArray(data.records)) {
-      // Merge: sheet data takes priority
-      const sheetSet = new Set(data.records.map(r => `${r.amount}-${r.pool}`));
-      const localSet = new Set(state.deposits.map(d => `${d.amount}-${d.pool}`));
+      // 使用計數比對（支援一般模式與定期定額的重複金額）
+      const sheetCounts = new Map();
+      for (const r of data.records) {
+        const key = `${r.amount}-${r.pool}`;
+        sheetCounts.set(key, (sheetCounts.get(key) || 0) + 1);
+      }
 
-      // Add local-only deposits to sheet
-      const localOnly = state.deposits.filter(d => !sheetSet.has(`${d.amount}-${d.pool}`));
+      const localCounts = new Map();
+      for (const d of state.deposits) {
+        const key = `${d.amount}-${d.pool}`;
+        localCounts.set(key, (localCounts.get(key) || 0) + 1);
+      }
+
+      // 將本機多出來的紀錄補傳至試算表
+      const sheetRemain = new Map(sheetCounts);
+      const localOnly = [];
+      for (const dep of state.deposits) {
+        const key = `${dep.amount}-${dep.pool}`;
+        const cnt = sheetRemain.get(key) || 0;
+        if (cnt > 0) {
+          sheetRemain.set(key, cnt - 1);
+        } else {
+          localOnly.push(dep);
+        }
+      }
       for (const dep of localOnly) {
         await syncDeposit(dep);
       }
 
-      // Add sheet-only deposits to local
-      const sheetOnly = data.records.filter(r => !localSet.has(`${r.amount}-${r.pool}`));
-      for (const rec of sheetOnly) {
-        state.deposits.push({
-          amount: rec.amount,
-          pool: rec.pool,
-          date: rec.date,
-          timestamp: new Date(rec.date).getTime()
-        });
+      // 將試算表多出來的紀錄補拉回本機
+      const localRemain = new Map(localCounts);
+      for (const rec of data.records) {
+        const key = `${rec.amount}-${rec.pool}`;
+        const cnt = localRemain.get(key) || 0;
+        if (cnt > 0) {
+          localRemain.set(key, cnt - 1);
+        } else {
+          state.deposits.push({
+            amount: rec.amount,
+            pool: rec.pool,
+            date: rec.date,
+            timestamp: new Date(rec.date + 'T00:00:00').getTime() || Date.now()
+          });
+        }
       }
 
       saveToStorage();
@@ -543,7 +673,8 @@ async function syncDeposit(deposit) {
         action: 'deposit',
         amount: deposit.amount,
         pool: deposit.pool,
-        date: deposit.date
+        date: deposit.date,
+        allowDuplicate: state.mode === 'custom_fixed'
       })
     });
   } catch (e) {
@@ -587,7 +718,7 @@ function checkBadges() {
   });
 
   if (newEarned) {
-    localStorage.setItem('earnedBadges', JSON.stringify(state.earnedBadges));
+    localStorage.setItem('share_earnedBadges', JSON.stringify(state.earnedBadges));
   }
 }
 
@@ -632,14 +763,18 @@ function fireConfetti() {
 }
 
 // ===== Theme Toggle =====
+function updateThemeButton() {
+  const current = document.documentElement.getAttribute('data-theme') || 'dark';
+  const btn = document.getElementById('themeToggleBtn');
+  if (btn) btn.textContent = current === 'light' ? '🌙' : '🌞';
+}
+
 function toggleTheme() {
   const current = document.documentElement.getAttribute('data-theme') || 'dark';
   const next = current === 'light' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', next);
-  localStorage.setItem('theme', next);
-  
-  const btn = document.getElementById('themeToggleBtn');
-  if (btn) btn.textContent = next === 'light' ? '🌙' : '🌞';
+  localStorage.setItem('share_theme', next);
+  updateThemeButton();
 }
 
 // ===== Audio =====
@@ -684,7 +819,9 @@ function playSound(type) {
 }
 
 // ===== Random Picker =====
+let isSpinning = false;
 function pickRandomAmount() {
+  if (isSpinning) return;
   const grid = document.getElementById('amountGrid');
   const cells = grid.querySelectorAll('.amount-cell');
   
@@ -693,6 +830,7 @@ function pickRandomAmount() {
     return;
   }
 
+  isSpinning = true;
   let spins = 0;
   const maxSpins = 15;
   const interval = 80;
@@ -715,10 +853,13 @@ function pickRandomAmount() {
       
       playTone(1200, 'triangle', 0.15);
       
-      const amount = parseInt(finalCell.textContent);
+      const amount = parseInt(finalCell.textContent, 10);
       const pool = finalCell.classList.contains('double-cell') ? 'double' : 'normal';
       
-      setTimeout(() => selectAmount(amount, pool), 400);
+      setTimeout(() => {
+        isSpinning = false;
+        selectAmount(amount, pool);
+      }, 400);
     }
   }, interval);
 }
