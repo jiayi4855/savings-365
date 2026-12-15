@@ -1,9 +1,9 @@
 /**
- * 365 存款挑戰（分享版）— 互動存錢小寵物模組（方案 1：果凍呼吸＋歪頭賣萌，零跛腳高顏值版）
+ * 365 存款挑戰（分享版）— 互動存錢小寵物模組（精緻左右並排卡片＋方案 1 果凍呼吸歪頭）
  * 特色：
- * 1. 支援 A 招財橘貓 / B 溫泉水豚 / C 像素電子雞小豬 一鍵切換（含專屬主題配色與粒子）
- * 2. 原地柔軟果凍呼吸＋可愛歪頭賣萌，偶爾自主眨眼微笑並冒出小音符🎵／星光✨
- * 3. 點擊寵物或按互動按鈕立刻 Q 彈跳躍＋換表情＋噴粒子＋播音效；每次存款獎勵親密度 +5
+ * 1. 精緻緊湊左右並排構圖（不佔滿整個螢幕，一打開即可同時看見小寵物與 365 進度環）
+ * 2. 支援 A 招財橘貓 / B 溫泉水豚 / C 像素電子雞小豬 一鍵切換（含專屬主題配色與粒子）
+ * 3. 原地果凍呼吸＋歪頭賣萌＋偶爾自主微笑冒音符；點擊寵物或按鈕 Q 彈跳躍噴粒子
  */
 (function () {
   const STORAGE_PET_KEY = 'savings365_share_pet_type';
@@ -15,7 +15,7 @@
       name: '招財橘貓',
       petBtn: '🐾 摸摸',
       playBtn: '🎲 玩耍',
-      feedBtn: '🪙 餵金幣',
+      feedBtn: '🪙 餵金幣存錢',
       themeClass: 'pet-theme-cat',
       defaultSpeech: '摸摸我！今天存錢嗎？',
       sprites: {
@@ -33,7 +33,7 @@
       name: '水豚君',
       petBtn: '🍊 戳橘子',
       playBtn: '🎲 玩耍',
-      feedBtn: '🪙 投幣',
+      feedBtn: '🪙 投幣存錢',
       themeClass: 'pet-theme-capy',
       defaultSpeech: '慢慢存也很棒喔～',
       sprites: {
@@ -51,7 +51,7 @@
       name: '像素小豬',
       petBtn: '👋 摸頭',
       playBtn: '🎲 玩耍',
-      feedBtn: '🪙 餵食',
+      feedBtn: '🪙 餵食存錢',
       themeClass: 'pet-theme-pig',
       defaultSpeech: '呼嚕～給我吃金幣！',
       sprites: {
@@ -70,6 +70,14 @@
   if (!PET_CONFIGS[currentPetId]) currentPetId = 'a';
   let hearts = parseInt(localStorage.getItem(STORAGE_HEARTS_KEY) || '0', 10) || 0;
   let busyUntil = 0;
+
+  function getPetLevelTitle(h) {
+    if (h >= 100) return 'Lv.5 招財富豪王 👑';
+    if (h >= 50) return 'Lv.4 存錢大富翁 💎';
+    if (h >= 25) return 'Lv.3 招財小達人 ✨';
+    if (h >= 10) return 'Lv.2 貼心小幫手 🌟';
+    return 'Lv.1 存錢見習生 🌱';
+  }
 
   function preloadSprites() {
     Object.values(PET_CONFIGS).forEach((cfg) => {
@@ -92,23 +100,22 @@
     style.textContent = `
       .pet-companion-card {
         border-radius: 22px;
-        padding: 14px;
+        padding: 12px 14px 14px;
         margin-bottom: 14px;
         position: relative;
         overflow: hidden;
         transition: background 0.3s ease, border-color 0.3s ease;
       }
+      /* A: 暗夜紫金招財橘貓 */
       .pet-theme-cat {
-        background: linear-gradient(135deg, rgba(21,19,50,0.96), rgba(34,29,74,0.94));
+        background: linear-gradient(135deg, rgba(21,19,50,0.97), rgba(34,29,74,0.95));
         border: 1.5px solid rgba(124,106,255,0.65);
         color: #f1f5f9;
         box-shadow: 0 8px 22px rgba(124,106,255,0.22);
       }
-      .pet-theme-cat .pet-stage {
-        background: radial-gradient(ellipse at bottom, rgba(124,106,255,0.22), rgba(11,11,26,0.28) 75%);
-      }
+      .pet-theme-cat .pet-sub-title { color: #cbd5e1; }
       .pet-theme-cat .pet-action-btn {
-        border: 1px solid rgba(124,106,255,0.65);
+        border: 1px solid rgba(124,106,255,0.6);
         background: rgba(46,42,92,0.92);
         color: #f8fafc;
       }
@@ -118,15 +125,14 @@
         color: #ffffff;
         box-shadow: 0 4px 12px rgba(124,92,255,0.45);
       }
+      /* B: 奶油暖金治癒水豚 */
       .pet-theme-capy {
         background: linear-gradient(135deg, #fff8ee, #ffecd2);
         border: 1.5px solid #f0b86e;
         color: #4a3525;
         box-shadow: 0 8px 22px rgba(240,184,110,0.28);
       }
-      .pet-theme-capy .pet-stage {
-        background: radial-gradient(ellipse at bottom, rgba(246,166,35,0.18), rgba(255,255,255,0.55) 75%);
-      }
+      .pet-theme-capy .pet-sub-title { color: #8c6239; }
       .pet-theme-capy .pet-switcher { background: rgba(180,120,60,0.12); }
       .pet-theme-capy .pet-switch-btn { color: #6b4c35; }
       .pet-theme-capy .pet-switch-btn.active { background: #f59e0b; color: #ffffff; }
@@ -137,16 +143,14 @@
         color: #ffffff;
         box-shadow: 0 4px 10px rgba(245,158,11,0.35);
       }
+      /* C: 粉紫復古像素電子雞小豬 */
       .pet-theme-pig {
         background: linear-gradient(135deg, #ffe4f3, #e9d5ff);
         border: 2px solid #f472b6;
         color: #4a1d4a;
         box-shadow: 0 8px 22px rgba(244,114,182,0.28);
       }
-      .pet-theme-pig .pet-stage {
-        background: repeating-linear-gradient(0deg, rgba(255,255,255,0.68), rgba(255,255,255,0.68) 4px, rgba(243,232,255,0.75) 4px, rgba(243,232,255,0.75) 8px);
-        border: 2px solid #c084fc;
-      }
+      .pet-theme-pig .pet-sub-title { color: #7e22ce; }
       .pet-theme-pig .pet-switcher { background: rgba(168,85,247,0.14); }
       .pet-theme-pig .pet-switch-btn { color: #6b21a8; }
       .pet-theme-pig .pet-switch-btn.active { background: #ec4899; color: #ffffff; }
@@ -159,16 +163,19 @@
       }
       .pet-theme-pig .pet-cat-img { image-rendering: pixelated; }
 
+      /* 頂部精巧切換列 */
       .pet-top-bar {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        margin-bottom: 8px;
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.2);
       }
       .pet-switcher {
         display: inline-flex;
-        gap: 4px;
+        gap: 3px;
         padding: 3px;
         border-radius: 14px;
         background: rgba(255,255,255,0.1);
@@ -177,7 +184,7 @@
         border: none;
         background: transparent;
         color: #cbd5e1;
-        font-size: 0.76rem;
+        font-size: 0.75rem;
         font-weight: 700;
         padding: 4px 9px;
         border-radius: 11px;
@@ -192,31 +199,47 @@
       .pet-hearts-pill {
         color: #f43f5e;
         font-weight: 800;
-        font-size: 0.84rem;
+        font-size: 0.85rem;
         white-space: nowrap;
       }
-      .pet-bubble {
-        background: #ffffff;
-        border-radius: 14px;
-        padding: 6px 12px;
-        font-size: 0.82rem;
-        font-weight: 700;
-        color: #1e1b4b;
-        margin-bottom: 8px;
-        text-align: center;
-        box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+
+      /* 主體左右並排構圖（1:1 設計圖黃金比例） */
+      .pet-main-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
       }
-      .pet-stage {
+      .pet-left-col {
         position: relative;
-        height: 132px;
-        width: 100%;
-        border-radius: 16px;
-        overflow: hidden;
+        width: 126px;
+        flex-shrink: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: flex-end;
-        padding-bottom: 10px;
+      }
+      .pet-bubble {
+        position: relative;
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 5px 8px;
+        font-size: 0.72rem;
+        line-height: 1.3;
+        font-weight: 700;
+        color: #1e1b4b;
+        text-align: center;
+        width: 100%;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.14);
+        margin-bottom: 6px;
+      }
+      .pet-bubble::after {
+        content: '';
+        position: absolute;
+        bottom: -5px;
+        left: 50%;
+        transform: translateX(-50%);
+        border-width: 5px 5px 0 5px;
+        border-style: solid;
+        border-color: #ffffff transparent transparent transparent;
       }
       .pet-walker {
         cursor: pointer;
@@ -226,23 +249,63 @@
         flex-direction: column;
         align-items: center;
       }
-      .pet-shadow {
-        width: 68px;
-        height: 10px;
-        border-radius: 50%;
-        background: rgba(0, 0, 0, 0.22);
-        filter: blur(2px);
-        margin-top: -8px;
-      }
       .pet-cat-img {
-        width: 116px;
-        height: 116px;
+        width: 108px;
+        height: 108px;
         object-fit: contain;
         display: block;
         transform-origin: bottom center;
-        filter: drop-shadow(0 6px 12px rgba(0,0,0,0.16));
+        filter: drop-shadow(0 6px 12px rgba(0,0,0,0.18));
       }
-      /* 方案 1：柔軟果凍呼吸＋可愛歪頭賣萌 */
+      .pet-shadow {
+        width: 64px;
+        height: 9px;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.22);
+        filter: blur(2px);
+        margin-top: -7px;
+      }
+
+      /* 右側資訊與按鈕區 */
+      .pet-right-col {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .pet-name-line {
+        font-size: 1.05rem;
+        font-weight: 800;
+        line-height: 1.2;
+      }
+      .pet-sub-title {
+        font-size: 0.78rem;
+        font-weight: 600;
+        margin-top: 2px;
+      }
+      .pet-btn-pair {
+        display: flex;
+        gap: 7px;
+      }
+      .pet-action-btn {
+        flex: 1;
+        border-radius: 15px;
+        padding: 8px 6px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform 0.12s ease;
+        white-space: nowrap;
+      }
+      .pet-action-btn.primary-feed {
+        width: 100%;
+        padding: 9px 10px;
+        font-size: 0.84rem;
+      }
+      .pet-action-btn:active { transform: scale(0.95); }
+
+      /* 方案 1：果凍呼吸＋歪頭賣萌 */
       .pet-walker.anim-jelly .pet-cat-img {
         animation: shareJellyIdle 3.2s ease-in-out infinite;
       }
@@ -261,56 +324,41 @@
       @keyframes shareTapBounce {
         0% { transform: scale(1, 1); }
         28% { transform: scale(1.16, 0.84); }
-        62% { transform: scale(0.92, 1.1) translateY(-14px); }
+        62% { transform: scale(0.92, 1.1) translateY(-12px); }
         100% { transform: scale(1, 1); }
       }
       @keyframes sharePlayJump {
         0% { transform: translateY(0) rotate(0deg); }
-        35% { transform: translateY(-18px) rotate(-10deg) scale(1.08); }
+        35% { transform: translateY(-16px) rotate(-10deg) scale(1.08); }
         70% { transform: translateY(-6px) rotate(10deg) scale(1.04); }
         100% { transform: translateY(0) rotate(0deg); }
       }
-      .pet-actions-row {
-        display: flex;
-        gap: 8px;
-        margin-top: 10px;
-      }
-      .pet-action-btn {
-        flex: 1;
-        border-radius: 16px;
-        padding: 8px 6px;
-        font-size: 0.82rem;
-        font-weight: 700;
-        cursor: pointer;
-        transition: transform 0.12s ease;
-      }
-      .pet-action-btn:active { transform: scale(0.94); }
       .pet-particle {
         position: absolute;
-        font-size: 20px;
+        font-size: 18px;
         pointer-events: none;
-        animation: sharePetParticleUp 0.95s ease-out forwards;
+        animation: sharePetParticleUp 0.9s ease-out forwards;
       }
       @keyframes sharePetParticleUp {
         0% { opacity: 1; transform: translate(0, 0) scale(0.8); }
-        100% { opacity: 0; transform: translate(var(--dx), -58px) scale(1.25); }
+        100% { opacity: 0; transform: translate(var(--dx), -52px) scale(1.25); }
       }
     `;
     document.head.appendChild(style);
   }
 
   function spawnParticles(emojis) {
-    const stageEl = document.getElementById('sharePetStage');
-    if (!stageEl) return;
+    const leftCol = document.getElementById('sharePetStage');
+    if (!leftCol) return;
     emojis.forEach((em, idx) => {
       const span = document.createElement('span');
       span.className = 'pet-particle';
       span.textContent = em;
-      span.style.left = `calc(50% + ${(idx - 1) * 20}px)`;
-      span.style.bottom = '74px';
-      span.style.setProperty('--dx', ((Math.random() - 0.5) * 48) + 'px');
-      stageEl.appendChild(span);
-      setTimeout(() => span.remove(), 980);
+      span.style.left = (34 + idx * 22) + 'px';
+      span.style.top = '54px';
+      span.style.setProperty('--dx', ((Math.random() - 0.5) * 44) + 'px');
+      leftCol.appendChild(span);
+      setTimeout(() => span.remove(), 920);
     });
   }
 
@@ -318,8 +366,7 @@
     const img = document.getElementById('sharePetImg');
     const cfg = PET_CONFIGS[currentPetId];
     if (!img || !cfg) return;
-    const nextSrc = cfg.sprites[spriteKey] || cfg.sprites.idle;
-    img.src = nextSrc;
+    img.src = cfg.sprites[spriteKey] || cfg.sprites.idle;
     img.alt = cfg.name;
   }
 
@@ -328,6 +375,8 @@
     const card = document.getElementById('sharePetCard');
     const bubble = document.getElementById('sharePetBubble');
     const heartsEl = document.getElementById('sharePetHearts');
+    const nameEl = document.getElementById('sharePetName');
+    const levelEl = document.getElementById('sharePetLevel');
     const btnPet = document.getElementById('shareBtnPet');
     const btnPlay = document.getElementById('shareBtnPlay');
     const btnFeed = document.getElementById('shareBtnFeed');
@@ -336,6 +385,8 @@
     card.className = `pet-companion-card ${cfg.themeClass}`;
     if (bubble) bubble.textContent = speechOverride || cfg.defaultSpeech;
     if (heartsEl) heartsEl.textContent = `❤️ ${hearts}`;
+    if (nameEl) nameEl.textContent = cfg.name;
+    if (levelEl) levelEl.textContent = getPetLevelTitle(hearts);
     if (btnPet) btnPet.textContent = cfg.petBtn;
     if (btnPlay) btnPlay.textContent = cfg.playBtn;
     if (btnFeed) btnFeed.textContent = cfg.feedBtn;
@@ -401,7 +452,6 @@
     }, 1800);
   }
 
-  // 每 4.5 秒自動開心微笑一下並冒出小音符／星光
   function startIdleEmoteLoop() {
     setInterval(() => {
       if (Date.now() < busyUntil) return;
@@ -433,17 +483,25 @@
         </div>
         <span class="pet-hearts-pill" id="sharePetHearts">❤️ 0</span>
       </div>
-      <div class="pet-bubble" id="sharePetBubble">摸摸我！今天存錢嗎？</div>
-      <div class="pet-stage" id="sharePetStage">
-        <div class="pet-walker anim-jelly" id="sharePetWalker">
-          <img id="sharePetImg" class="pet-cat-img" alt="存錢小寵物" />
-          <div class="pet-shadow"></div>
+      <div class="pet-main-row">
+        <div class="pet-left-col" id="sharePetStage">
+          <div class="pet-bubble" id="sharePetBubble">摸摸我！今天存錢嗎？</div>
+          <div class="pet-walker anim-jelly" id="sharePetWalker">
+            <img id="sharePetImg" class="pet-cat-img" alt="存錢小寵物" />
+            <div class="pet-shadow"></div>
+          </div>
         </div>
-      </div>
-      <div class="pet-actions-row">
-        <button class="pet-action-btn" id="shareBtnPet">🐾 摸摸</button>
-        <button class="pet-action-btn" id="shareBtnPlay">🎲 玩耍</button>
-        <button class="pet-action-btn primary-feed" id="shareBtnFeed">🪙 餵金幣</button>
+        <div class="pet-right-col">
+          <div>
+            <div class="pet-name-line" id="sharePetName">招財橘貓</div>
+            <div class="pet-sub-title" id="sharePetLevel">Lv.1 存錢見習生 🌱</div>
+          </div>
+          <div class="pet-btn-pair">
+            <button class="pet-action-btn" id="shareBtnPet">🐾 摸摸</button>
+            <button class="pet-action-btn" id="shareBtnPlay">🎲 玩耍</button>
+          </div>
+          <button class="pet-action-btn primary-feed" id="shareBtnFeed">🪙 餵金幣存錢</button>
+        </div>
       </div>
     `;
     homePage.insertBefore(card, homePage.firstChild);
@@ -471,7 +529,7 @@
         hearts += 5;
         busyUntil = Date.now() + 2400;
         savePetState();
-        applyThemeAndLabels('🎉 吃到金幣啦！親密度 +5 ❤️');
+        applyThemeAndLabels('🎉 吃到金幣啦！+5 ❤️');
         setSprite('happy');
         spawnParticles(['🪙', '🎉', '❤️']);
       }
