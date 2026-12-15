@@ -1,10 +1,9 @@
 /**
- * 365 存款挑戰（分享版）— 互動存錢小寵物模組 v2（真實邁步雙幀走路＋彈性呼吸待機）
+ * 365 存款挑戰（分享版）— 互動存錢小寵物模組（方案 1：果凍呼吸＋歪頭賣萌，零跛腳高顏值版）
  * 特色：
  * 1. 支援 A 招財橘貓 / B 溫泉水豚 / C 像素電子雞小豬 一鍵切換（含專屬主題配色與粒子）
- * 2. 真實雙幀走路循環（walk1 <-> walk2 交替邁步＋自動轉向＋腳底動態陰影）
- * 3. 原地待機時有自然彈性呼吸（Squash & Stretch），偶爾自主冒出音符🎵／打盹💤或眨眼微笑
- * 4. 點擊寵物或互動按鈕立刻停步面向你跳躍＋噴粒子＋播音效；每次完成存款獎勵親密度 +5
+ * 2. 原地柔軟果凍呼吸＋可愛歪頭賣萌，偶爾自主眨眼微笑並冒出小音符🎵／星光✨
+ * 3. 點擊寵物或按互動按鈕立刻 Q 彈跳躍＋換表情＋噴粒子＋播音效；每次存款獎勵親密度 +5
  */
 (function () {
   const STORAGE_PET_KEY = 'savings365_share_pet_type';
@@ -22,9 +21,7 @@
       sprites: {
         idle: './pets/cat_idle.png',
         happy: './pets/cat_happy.png',
-        play: './pets/cat_play.png',
-        walk1: './pets/cat_walk1.png',
-        walk2: './pets/cat_walk2.png'
+        play: './pets/cat_play.png'
       },
       petParticles: ['💕', '❤️', '✨'],
       playParticles: ['🧶', '✨', '⭐'],
@@ -42,9 +39,7 @@
       sprites: {
         idle: './pets/capy_idle.png',
         happy: './pets/capy_happy.png',
-        play: './pets/capy_play.png',
-        walk1: './pets/capy_walk1.png',
-        walk2: './pets/capy_walk2.png'
+        play: './pets/capy_play.png'
       },
       petParticles: ['🍊', '💕', '✨'],
       playParticles: ['🍊', '🪙', '⭐'],
@@ -62,9 +57,7 @@
       sprites: {
         idle: './pets/pig_idle.png',
         happy: './pets/pig_happy.png',
-        play: './pets/pig_play.png',
-        walk1: './pets/pig_walk1.png',
-        walk2: './pets/pig_walk2.png'
+        play: './pets/pig_play.png'
       },
       petParticles: ['💖', '❤️', '✨'],
       playParticles: ['🪙', '⭐', '💎'],
@@ -76,17 +69,7 @@
   let currentPetId = localStorage.getItem(STORAGE_PET_KEY) || 'a';
   if (!PET_CONFIGS[currentPetId]) currentPetId = 'a';
   let hearts = parseInt(localStorage.getItem(STORAGE_HEARTS_KEY) || '0', 10) || 0;
-
-  // 行為狀態機：'idle'（原地呼吸休息）、'walking'（真實邁步走動）、'react'（點擊互動跳躍）
-  let mode = 'idle';
-  let posPct = 50;      // 16% ~ 84%
-  let targetPct = 50;
-  let facingLeft = false;
-  let walkFrameIdx = 0; // 0 -> walk1, 1 -> walk2
-  let lastFrameSwap = 0;
-  let nextDecisionAt = Date.now() + 1800;
-  let reactUntil = 0;
-  let lastTickTime = performance.now();
+  let busyUntil = 0;
 
   function preloadSprites() {
     Object.values(PET_CONFIGS).forEach((cfg) => {
@@ -122,7 +105,7 @@
         box-shadow: 0 8px 22px rgba(124,106,255,0.22);
       }
       .pet-theme-cat .pet-stage {
-        background: radial-gradient(ellipse at bottom, rgba(124,106,255,0.2), rgba(11,11,26,0.28) 75%);
+        background: radial-gradient(ellipse at bottom, rgba(124,106,255,0.22), rgba(11,11,26,0.28) 75%);
       }
       .pet-theme-cat .pet-action-btn {
         border: 1px solid rgba(124,106,255,0.65);
@@ -225,16 +208,17 @@
       }
       .pet-stage {
         position: relative;
-        height: 126px;
+        height: 132px;
         width: 100%;
         border-radius: 16px;
         overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        padding-bottom: 10px;
       }
       .pet-walker {
-        position: absolute;
-        bottom: 8px;
-        left: 50%;
-        transform: translateX(-50%);
         cursor: pointer;
         user-select: none;
         -webkit-tap-highlight-color: transparent;
@@ -243,75 +227,47 @@
         align-items: center;
       }
       .pet-shadow {
-        width: 64px;
+        width: 68px;
         height: 10px;
         border-radius: 50%;
         background: rgba(0, 0, 0, 0.22);
         filter: blur(2px);
         margin-top: -8px;
-        transition: transform 0.18s ease, opacity 0.18s ease;
       }
       .pet-cat-img {
-        width: 106px;
-        height: 106px;
+        width: 116px;
+        height: 116px;
         object-fit: contain;
         display: block;
         transform-origin: bottom center;
+        filter: drop-shadow(0 6px 12px rgba(0,0,0,0.16));
       }
-      /* 原地呼吸動畫（Squash & Stretch，像真的在呼吸） */
-      .pet-walker.is-idle .pet-cat-img {
-        animation: petBreathe 2.4s ease-in-out infinite;
+      /* 方案 1：柔軟果凍呼吸＋可愛歪頭賣萌 */
+      .pet-walker.anim-jelly .pet-cat-img {
+        animation: shareJellyIdle 3.2s ease-in-out infinite;
       }
-      .pet-walker.is-idle.face-left .pet-cat-img {
-        animation: petBreatheLeft 2.4s ease-in-out infinite;
+      @keyframes shareJellyIdle {
+        0%, 100% { transform: scale(1, 1) rotate(0deg); }
+        25% { transform: scale(1.045, 0.955) rotate(-3deg); }
+        50% { transform: scale(0.975, 1.035) rotate(0deg) translateY(-4px); }
+        75% { transform: scale(1.045, 0.955) rotate(3deg); }
       }
-      /* 邁步走路微彈跳節奏 */
-      .pet-walker.is-walking .pet-cat-img {
-        animation: petStepHop 0.44s ease-in-out infinite;
-      }
-      .pet-walker.is-walking.face-left .pet-cat-img {
-        animation: petStepHopLeft 0.44s ease-in-out infinite;
-      }
-      .pet-walker.is-walking .pet-shadow {
-        animation: petShadowStep 0.44s ease-in-out infinite;
-      }
-      /* 點擊互動 Q 彈跳躍 */
       .pet-walker.bounce .pet-cat-img {
-        animation: petReactBounce 0.52s cubic-bezier(0.34, 1.56, 0.64, 1);
+        animation: shareTapBounce 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
       .pet-walker.spin-play .pet-cat-img {
-        animation: petReactPlay 0.6s ease;
+        animation: sharePlayJump 0.62s ease;
       }
-      @keyframes petBreathe {
-        0%, 100% { transform: scale(1, 1); }
-        50% { transform: scale(1.04, 0.96); }
-      }
-      @keyframes petBreatheLeft {
-        0%, 100% { transform: scaleX(-1) scale(1, 1); }
-        50% { transform: scaleX(-1) scale(1.04, 0.96); }
-      }
-      @keyframes petStepHop {
-        0%, 100% { transform: translateY(0px) scale(1.03, 0.97); }
-        50% { transform: translateY(-7px) scale(0.97, 1.03); }
-      }
-      @keyframes petStepHopLeft {
-        0%, 100% { transform: scaleX(-1) translateY(0px) scale(1.03, 0.97); }
-        50% { transform: scaleX(-1) translateY(-7px) scale(0.97, 1.03); }
-      }
-      @keyframes petShadowStep {
-        0%, 100% { transform: scaleX(1.05); opacity: 0.25; }
-        50% { transform: scaleX(0.78); opacity: 0.14; }
-      }
-      @keyframes petReactBounce {
+      @keyframes shareTapBounce {
         0% { transform: scale(1, 1); }
         28% { transform: scale(1.16, 0.84); }
         62% { transform: scale(0.92, 1.1) translateY(-14px); }
         100% { transform: scale(1, 1); }
       }
-      @keyframes petReactPlay {
+      @keyframes sharePlayJump {
         0% { transform: translateY(0) rotate(0deg); }
-        35% { transform: translateY(-18px) rotate(-9deg) scale(1.08); }
-        70% { transform: translateY(-6px) rotate(9deg) scale(1.04); }
+        35% { transform: translateY(-18px) rotate(-10deg) scale(1.08); }
+        70% { transform: translateY(-6px) rotate(10deg) scale(1.04); }
         100% { transform: translateY(0) rotate(0deg); }
       }
       .pet-actions-row {
@@ -331,7 +287,7 @@
       .pet-action-btn:active { transform: scale(0.94); }
       .pet-particle {
         position: absolute;
-        font-size: 19px;
+        font-size: 20px;
         pointer-events: none;
         animation: sharePetParticleUp 0.95s ease-out forwards;
       }
@@ -350,9 +306,9 @@
       const span = document.createElement('span');
       span.className = 'pet-particle';
       span.textContent = em;
-      span.style.left = `calc(${posPct}% + ${(idx - 1) * 16}px)`;
-      span.style.bottom = '72px';
-      span.style.setProperty('--dx', ((Math.random() - 0.5) * 44) + 'px');
+      span.style.left = `calc(50% + ${(idx - 1) * 20}px)`;
+      span.style.bottom = '74px';
+      span.style.setProperty('--dx', ((Math.random() - 0.5) * 48) + 'px');
       stageEl.appendChild(span);
       setTimeout(() => span.remove(), 980);
     });
@@ -363,11 +319,8 @@
     const cfg = PET_CONFIGS[currentPetId];
     if (!img || !cfg) return;
     const nextSrc = cfg.sprites[spriteKey] || cfg.sprites.idle;
-    if (img.getAttribute('data-sprite') !== nextSrc) {
-      img.setAttribute('data-sprite', nextSrc);
-      img.src = nextSrc;
-      img.alt = cfg.name;
-    }
+    img.src = nextSrc;
+    img.alt = cfg.name;
   }
 
   function applyThemeAndLabels(speechOverride) {
@@ -395,14 +348,13 @@
   function selectPet(petId) {
     if (!PET_CONFIGS[petId]) return;
     currentPetId = petId;
-    mode = 'idle';
-    nextDecisionAt = Date.now() + 1800;
     savePetState();
     applyThemeAndLabels();
     setSprite('idle');
     const walker = document.getElementById('sharePetWalker');
     if (walker) {
-      walker.className = 'pet-walker is-idle bounce';
+      walker.className = 'pet-walker bounce';
+      setTimeout(() => { walker.className = 'pet-walker anim-jelly'; }, 520);
     }
   }
 
@@ -421,10 +373,7 @@
     const speeches = isPlay ? cfg.playSpeeches : cfg.petSpeeches;
     const speech = speeches[Math.floor(Math.random() * speeches.length)];
 
-    mode = 'react';
-    reactUntil = Date.now() + 2000;
-    nextDecisionAt = reactUntil + 1000;
-    facingLeft = false;
+    busyUntil = Date.now() + 1800;
     hearts += delta;
     savePetState();
     applyThemeAndLabels(speech);
@@ -443,79 +392,27 @@
         setTimeout(() => playTone(isPlay ? 1318 : 1174, 'sine', 0.14), 90);
       } catch (e) {}
     }
+
+    setTimeout(() => {
+      if (Date.now() >= busyUntil - 50) {
+        setSprite('idle');
+        walker.className = 'pet-walker anim-jelly';
+      }
+    }, 1800);
   }
 
-  // 主動畫迴圈：平滑邁步移動＋雙幀走路切換＋自主原地呼吸／小表情
-  function animationLoop(now) {
-    const dt = Math.min(0.05, (now - lastTickTime) / 1000);
-    lastTickTime = now;
-    const nowMs = Date.now();
-    const walker = document.getElementById('sharePetWalker');
-
-    if (walker) {
-      if (mode === 'react') {
-        if (nowMs >= reactUntil) {
-          mode = 'idle';
-          setSprite('idle');
-          walker.className = 'pet-walker is-idle';
-        }
-      } else if (mode === 'walking') {
-        // 每 220ms 切換一次走路幀（walk1 <-> walk2）
-        if (nowMs - lastFrameSwap >= 220) {
-          lastFrameSwap = nowMs;
-          walkFrameIdx = 1 - walkFrameIdx;
-          setSprite(walkFrameIdx === 0 ? 'walk1' : 'walk2');
-        }
-
-        const speed = 13; // 每秒移動 13% 舞台寬度（自然小碎步速度）
-        const diff = targetPct - posPct;
-        if (Math.abs(diff) <= 0.8) {
-          posPct = targetPct;
-          mode = 'idle';
-          nextDecisionAt = nowMs + 2200 + Math.random() * 2400;
-          setSprite('idle');
-          walker.className = facingLeft ? 'pet-walker is-idle face-left' : 'pet-walker is-idle';
-        } else {
-          const dir = diff > 0 ? 1 : -1;
-          posPct += dir * speed * dt;
-          facingLeft = dir < 0;
-          walker.style.left = `${posPct.toFixed(2)}%`;
-          walker.className = facingLeft ? 'pet-walker is-walking face-left' : 'pet-walker is-walking';
-        }
-      } else {
-        // mode === 'idle'：時間到就決定「散步去新位置」或「原地賣萌冒個小音符/微笑」
-        if (nowMs >= nextDecisionAt) {
-          if (Math.random() < 0.72) {
-            // 挑一個距離至少 18% 的新位置走過去
-            let candidate = 18 + Math.random() * 64;
-            if (Math.abs(candidate - posPct) < 18) {
-              candidate = posPct > 50 ? 20 + Math.random() * 18 : 62 + Math.random() * 18;
-            }
-            targetPct = candidate;
-            facingLeft = targetPct < posPct;
-            mode = 'walking';
-            lastFrameSwap = 0;
-            walkFrameIdx = 0;
-            setSprite('walk1');
-            walker.className = facingLeft ? 'pet-walker is-walking face-left' : 'pet-walker is-walking';
-          } else {
-            // 原地自主小賣萌：開心笑一下並冒出音符或打盹符號
-            const idleEmotes = ['🎵', '✨', '💤'];
-            const pick = idleEmotes[Math.floor(Math.random() * idleEmotes.length)];
-            spawnParticles([pick]);
-            if (pick !== '💤') {
-              setSprite('happy');
-              setTimeout(() => {
-                if (mode === 'idle') setSprite('idle');
-              }, 900);
-            }
-            nextDecisionAt = nowMs + 2400 + Math.random() * 2000;
-          }
-        }
-      }
-    }
-
-    requestAnimationFrame(animationLoop);
+  // 每 4.5 秒自動開心微笑一下並冒出小音符／星光
+  function startIdleEmoteLoop() {
+    setInterval(() => {
+      if (Date.now() < busyUntil) return;
+      const emotes = ['🎵', '✨', '💕'];
+      const pick = emotes[Math.floor(Math.random() * emotes.length)];
+      setSprite('happy');
+      spawnParticles([pick]);
+      setTimeout(() => {
+        if (Date.now() >= busyUntil) setSprite('idle');
+      }, 950);
+    }, 4600);
   }
 
   function mountPetCard() {
@@ -538,7 +435,7 @@
       </div>
       <div class="pet-bubble" id="sharePetBubble">摸摸我！今天存錢嗎？</div>
       <div class="pet-stage" id="sharePetStage">
-        <div class="pet-walker is-idle" id="sharePetWalker">
+        <div class="pet-walker anim-jelly" id="sharePetWalker">
           <img id="sharePetImg" class="pet-cat-img" alt="存錢小寵物" />
           <div class="pet-shadow"></div>
         </div>
@@ -561,11 +458,9 @@
 
     applyThemeAndLabels();
     setSprite('idle');
-    lastTickTime = performance.now();
-    requestAnimationFrame(animationLoop);
+    startIdleEmoteLoop();
   }
 
-  // 包裝原本的 confirmDeposit：每次完成一筆存款自動獎勵親密度 +5 並慶祝
   if (typeof window.confirmDeposit === 'function') {
     const origConfirmDeposit = window.confirmDeposit;
     window.confirmDeposit = function () {
@@ -574,8 +469,7 @@
       const afterLen = (typeof state !== 'undefined' && Array.isArray(state.deposits)) ? state.deposits.length : 0;
       if (afterLen > beforeLen) {
         hearts += 5;
-        mode = 'react';
-        reactUntil = Date.now() + 2500;
+        busyUntil = Date.now() + 2400;
         savePetState();
         applyThemeAndLabels('🎉 吃到金幣啦！親密度 +5 ❤️');
         setSprite('happy');
