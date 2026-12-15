@@ -1,4 +1,4 @@
-const CACHE_NAME = 'savings365-share-v13';
+const CACHE_NAME = 'savings365-share-v14';
 const ASSETS = [
   './',
   './index.html',
@@ -10,12 +10,18 @@ const ASSETS = [
   './pets/cat_idle.png',
   './pets/cat_happy.png',
   './pets/cat_play.png',
+  './pets/cat_walk1.png',
+  './pets/cat_walk2.png',
   './pets/capy_idle.png',
   './pets/capy_happy.png',
   './pets/capy_play.png',
+  './pets/capy_walk1.png',
+  './pets/capy_walk2.png',
   './pets/pig_idle.png',
   './pets/pig_happy.png',
   './pets/pig_play.png',
+  './pets/pig_walk1.png',
+  './pets/pig_walk2.png',
   './icon-512.png',
   'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;900&family=Inter:wght@400;500;600;700;900&display=swap'
 ];
